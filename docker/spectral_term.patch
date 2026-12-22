@@ -1,0 +1,92 @@
+diff -ru a/src/cvssp_amcl/pf/pf_pdf.c b/src/cvssp_amcl/pf/pf_pdf.c
+--- a/src/cvssp_amcl/pf/pf_pdf.c	2026-12-22 09:07:30.379538809 +0100
++++ b/src/cvssp_amcl/pf/pf_pdf.c	2026-12-22 09:07:30.399538950 +0100
+@@ -64,6 +64,9 @@
+   // Initialize the random number generator
+   //pdf->rng = gsl_rng_alloc(gsl_rng_taus);
+   //gsl_rng_set(pdf->rng, ++pf_pdf_seed);
++  // Replication patch: optional seed offset, so that repeated runs are independent (default: unchanged)
++  if (pf_pdf_seed == 0 && getenv("RASPECT_SEED"))
++    pf_pdf_seed = (unsigned int)atoi(getenv("RASPECT_SEED"));
+   srand48(++pf_pdf_seed);
+ 
+   return pdf;
+diff -ru a/src/cvssp_amcl/sensors/amcl_semantic.cpp b/src/cvssp_amcl/sensors/amcl_semantic.cpp
+--- a/src/cvssp_amcl/sensors/amcl_semantic.cpp	2026-12-22 09:07:30.379538809 +0100
++++ b/src/cvssp_amcl/sensors/amcl_semantic.cpp	2026-12-22 09:07:30.399538950 +0100
+@@ -765,7 +765,7 @@
+     sample = set->samples + j;
+     pose = sample->pose;
+ 
+-    if (fabs(self->wz) < 0.0000001 && fabs(self->wl) < 0.0000001)
++    if (fabs(self->wz) < 0.0000001 && fabs(self->wl) < 0.0000001 && fabs(self->ws) < 0.0000001)
+     {
+       ROS_DEBUG("No Cost.");
+       sample->weight *= 1.0;
+@@ -778,6 +778,7 @@
+ 
+     pz = 1.0;
+     pl = 1.0;
++    ps = 0.0;
+ 
+     // Pre-compute a couple of things
+     double z_hit_norm = std::sqrt(2 * M_PI * self->sigma_hit * self->sigma_hit);
+@@ -902,32 +903,32 @@
+         // ROS_INFO_STREAM("min_idx: " << min_idx << "  idx: " << idx << "   is_mapvalid: " << mapValid);
+         if(mapValid)
+         {
+-          // switch(self->sim_func_type)
+-          // {
+-          // case WASSERSTEIN:
+-          //   // s = self->ramanUtil.wasserstein_likilihood2(self->ramanUtil.spectra[idx], self->ramanUtil.spectra[min_idx]);
+-          //   s = self->ramanUtil.wasserstein_likelihood2(self->noise_spectra[idx], self->ramanUtil.spectra[min_idx]);            
+-          //   break;
+-          // case SPECTRAL_LINEAR_KERNEL:
+-          //   s = self->ramanUtil.spectralLinearKernel_likelihood(self->ramanUtil.spectra[idx], self->ramanUtil.spectra[min_idx]);
+-          //   break;
+-          // case KL_DIVERGENCE:
+-          //   s = self->ramanUtil.kl_div(self->ramanUtil.spectra[idx], self->ramanUtil.spectra[min_idx]);
+-          //   break;
+-          // case MODIFIED_EUCLIDEAN:
+-          //   s = self->ramanUtil.mod_euclidian(self->ramanUtil.spectra[idx], self->ramanUtil.spectra[min_idx]);
+-          //   break;
+-          // case PEAK_EUCLIDEAN:
+-          //   s = self->ramanUtil.peak_euclidian(self->ramanUtil.spectra[idx], self->ramanUtil.spectra[min_idx]);
+-          //   break;
+-          // case SAM:
+-          //   s = self->ramanUtil.calculate_sam(self->ramanUtil.spectra[idx], self->ramanUtil.spectra[min_idx]);
+-          //   break;
+-          // default:
+-          //   s = self->ramanUtil.wasserstein_likelihood2(self->ramanUtil.spectra[idx], self->ramanUtil.spectra[min_idx]);
+-          //   break;
+-          // }
+-          s = 0.00;
++          // Replication patch: the switch below is commented out upstream and replaced by "s = 0.00",
++          // which removes the spectral term of the paper (Eq. 6 and 13) from the likelihood-field model.
++          switch(self->sim_func_type)
++          {
++          case WASSERSTEIN:
++            s = self->ramanUtil.wasserstein_likelihood2(self->ramanUtil.spectra[idx], self->ramanUtil.spectra[min_idx]);
++            break;
++          case SPECTRAL_LINEAR_KERNEL:
++            s = self->ramanUtil.spectralLinearKernel_likelihood(self->ramanUtil.spectra[idx], self->ramanUtil.spectra[min_idx]);
++            break;
++          case KL_DIVERGENCE:
++            s = self->ramanUtil.kl_div(self->ramanUtil.spectra[idx], self->ramanUtil.spectra[min_idx]);
++            break;
++          case MODIFIED_EUCLIDEAN:
++            s = self->ramanUtil.mod_euclidian(self->ramanUtil.spectra[idx], self->ramanUtil.spectra[min_idx]);
++            break;
++          case PEAK_EUCLIDEAN:
++            s = self->ramanUtil.peak_euclidian(self->ramanUtil.spectra[idx], self->ramanUtil.spectra[min_idx]);
++            break;
++          case SAM:
++            s = self->ramanUtil.calculate_sam(self->ramanUtil.spectra[idx], self->ramanUtil.spectra[min_idx]);
++            break;
++          default:
++            s = self->ramanUtil.wasserstein_likelihood2(self->ramanUtil.spectra[idx], self->ramanUtil.spectra[min_idx]);
++            break;
++          }
+           // s = self->ramanUtil.wasserstein_likilihood2(self->ramanUtil.spectra[idx], self->ramanUtil.spectra[min_idx]); 
+         }  
+       
